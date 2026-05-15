@@ -1,0 +1,37 @@
+services:
+  # The Database
+  db:
+    image: postgres:15
+    container_name: ecoadmin-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ecoadmindb}
+      POSTGRES_USER: ${POSTGRES_USER:-ecoadmin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ecoadmin}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # The Spring Boot Application
+  app:
+    build: .
+    container_name: ecoadmin-api
+    ports:
+      - "8080:8080"
+    environment:
+      # These environment variables override the application.properties
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/${POSTGRES_DB:-ecoadmindb}
+      - SPRING_DATASOURCE_USERNAME=${POSTGRES_USER:-ecoadmin}
+      - SPRING_DATASOURCE_PASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      - SPRING_JPA_HIBERNATE_DDL_AUTO=update
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
